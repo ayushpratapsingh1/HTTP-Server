@@ -1,76 +1,41 @@
 # HTTP Server in Python
 
-## Overview  
-This project is a **lightweight HTTP server** implemented in **Python**, designed to handle **basic HTTP requests** with efficient request parsing, routing, and response generation. The server provides a foundation for hosting static content and managing simple RESTful APIs.
+A small HTTP/1.1 server written directly on Python sockets, with no web framework. It parses requests by hand, handles each connection on its own thread, and supports gzip responses and file uploads. Built as part of the CodeCrafters "Build your own HTTP server" challenge.
 
-## Features  
-- **Request Handling**  
-  - Parses incoming HTTP requests (GET, POST, etc.) and generates appropriate responses.  
-  - Handles query parameters, headers, and body content.  
+## Endpoints
 
-- **Routing**  
-  - Supports dynamic and static routes for flexible endpoint management.  
-  - Serves static files such as HTML, CSS, and JavaScript.  
+| Method | Path | Response |
+| --- | --- | --- |
+| GET | `/` | `200 OK` with an empty body |
+| GET | `/echo/{text}` | Returns `{text}` as `text/plain`; gzip-compressed when the client sends `Accept-Encoding: gzip` |
+| GET | `/user-agent` | Returns the request's `User-Agent` header |
+| GET | `/files/{name}` | Returns the file from the base directory, or `404` |
+| POST | `/files/{name}` | Writes the request body to the file and returns `201 Created` |
 
-- **Error Handling**  
-  - Returns appropriate HTTP status codes (e.g., 404 for Not Found, 500 for Server Errors).  
-  - Provides customizable error pages for user-friendly debugging.  
+Any other path returns `404 Not Found`.
 
-- **Static File Hosting**  
-  - Serves static assets from a configurable directory.  
-  - MIME type handling for common file types (HTML, CSS, JS, images, etc.).  
+## How it works
 
-## How It Works  
-1. **Request Parsing**  
-   - The server parses the HTTP request to extract the method, headers, and body.  
-   - Supports URL decoding for query parameters.  
+- `parse_request` reads from the socket in chunks and walks through the request line, headers and body, using `Content-Length` to know when the body is complete.
+- `handle_request` routes on the path and writes the status line, headers and body back to the socket.
+- `main` listens on `localhost:4221` and starts a thread per connection.
 
-2. **Routing and Responses**  
-   - Maps requested URLs to specific handler functions or static files.  
-   - Dynamically generates HTTP responses based on request data.  
+## Run it
 
-3. **Static Content Delivery**  
-   - Reads and serves static files from a specified directory, ensuring MIME types are correctly set.  
+Requires Python 3.8 or newer.
 
-## Example Usage  
-1. Start the server:  
+```bash
+python3 -m app.main --directory /tmp/files
+```
 
-   ```bash
-   python http_server.py
-   
-3. Make a GET request to fetch a static file:
+Then, from another terminal:
 
-   ```bash
-   curl http://localhost:8080/index.html
-4. Access dynamic routes:
+```bash
+curl -i http://localhost:4221/echo/hello
+curl -i -H "Accept-Encoding: gzip" http://localhost:4221/echo/hello --output -
+curl -i http://localhost:4221/user-agent
+curl -i -X POST --data "some content" http://localhost:4221/files/note.txt
+curl -i http://localhost:4221/files/note.txt
+```
 
-   ```bash
-   curl http://localhost:8080/hello?name=User
-
-## Requirements
-- Python 3.7 or later
-
-## Installation
-1. Clone the repository:
-
-   ```bash
-   git clone https://github.com/yourusername/http-server.git
-   cd http-server
-
-3. Install dependencies (if any):
-
-   ```bash
-   pip install -r requirements.txt
-
-## Configuration
-- Modify the server's listening port and static file directory in the http_server.py file:
-
-   ```
-   PORT = 8080
-   STATIC_DIR = "./static"
-
-## Future Enhancements
-- Add HTTPS support with SSL certificates.
-- Implement support for additional HTTP methods (PUT, DELETE, etc.).
-- Include session and cookie management for stateful interactions.
-- Provide a logging system for server activities.
+`--directory` sets where `/files/` reads and writes. It defaults to the current directory.
